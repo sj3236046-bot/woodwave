@@ -194,6 +194,16 @@
   .karaoke-panel{margin:18px 0;padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
   .karaoke-panel p{max-width:520px;line-height:1.65;color:var(--sub);font-size:14px}
   .karaoke-panel a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 20px;border-radius:999px}
+
+  /* ---- 인앱 노래방 차트 ---- */
+  .karaoke-embed-panel{width:100%;margin:18px 0 8px;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--raise)}
+  .karaoke-embed-head{padding:16px 16px 10px;text-align:left}
+  .karaoke-embed-head b{display:block;font-size:16px;font-weight:800;color:var(--text)}
+  .karaoke-embed-head p{margin-top:5px;font-size:13px;line-height:1.55;color:var(--sub)}
+  .karaoke-embed-frame{display:block;width:100%;height: min(1150px, 150vh);min-height:760px;border:0;background:#fff}
+  .karaoke-embed-fallback{display:block;padding:12px 16px;text-align:center;font-size:13px;font-weight:700;color:var(--accent-ink);border-top:1px solid var(--line)}
+  @media(max-width:600px){.karaoke-embed-frame{height:1100px;min-height:900px}}
+
 </style>
 </head>
 <body>
@@ -419,10 +429,20 @@
       });
       root.appendChild(tabs);
       if (state.genreChartTab === 'karaoke') {
-        const panel = el('div', { class:'empty karaoke-panel' }, [
-          el('b', {}, 'TJ 노래방 인기곡 TOP 100'),
-          el('p', {}, '실제 노래방 선곡 데이터를 제공하는 최신 TJ 차트를 확인할 수 있어요. 외부 차트는 전체 장르 통합 순위이며, 장르별 분류는 제공되지 않습니다.'),
-          el('a', { class:'btn primary', href:'https://karaoke.peoplentools.com/i/tj-daily', target:'_blank', rel:'noopener' }, '최신 노래방 TOP 100 열기')
+        const panel = el('section', { class:'karaoke-embed-panel' }, [
+          el('div', { class:'karaoke-embed-head' }, [
+            el('b', {}, 'TJ 노래방 인기곡 TOP 100'),
+            el('p', {}, '이 화면 안에서 최신 TJ 인기곡 순위를 바로 확인할 수 있어요. 차트는 제공처에서 갱신되는 전체 장르 통합 순위입니다.')
+          ]),
+          el('iframe', {
+            class:'karaoke-embed-frame',
+            src:'https://karaoke.peoplentools.com/i/tj-daily',
+            title:'TJ 노래방 인기곡 TOP 100',
+            loading:'lazy',
+            referrerpolicy:'strict-origin-when-cross-origin',
+            allow:'clipboard-write'
+          }),
+          el('a', { class:'karaoke-embed-fallback', href:'https://karaoke.peoplentools.com/i/tj-daily', target:'_blank', rel:'noopener' }, '차트가 보이지 않으면 새 창에서 열기 ↗')
         ]);
         root.appendChild(panel);
       }
