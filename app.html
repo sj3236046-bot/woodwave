@@ -189,6 +189,11 @@
     .fl-burger{--s:.34;--x:-.82;--y:.24}
     .fl-gift{--s:.34;--x:.14;--y:.42}
   }
+
+  .genre-chart-tabs{margin:12px 0 4px;gap:8px}
+  .karaoke-panel{margin:18px 0;padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .karaoke-panel p{max-width:520px;line-height:1.65;color:var(--sub);font-size:14px}
+  .karaoke-panel a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 20px;border-radius:999px}
 </style>
 </head>
 <body>
@@ -241,7 +246,7 @@
   WW.resetIfQrDone();
 
   const state = {
-    view:null, mode:initialMode, letters:[], mbti:null,
+    view:null, mode:initialMode, letters:[], mbti:null, genreChartTab:'latest',
     source:null,          // { type:'genre'|'chart', id, name, playlist, desc }
     origin:{ kr:true, intl:true }, yearFrom:null, yearTo:null,
     prefs: loadPrefs(),
@@ -378,7 +383,7 @@
     return (src.playlist || [])
       .filter(s => state.origin[s.origin] && (s.year || 0) >= yLo && (s.year || 0) <= yHi)
       .map((s, i) => ({ s, i, v: likesOf(s), b: mbtiSet.has((s.title || '') + '|' + (s.artist || '')) ? 1 : 0 }))
-      .sort((a, b) => (b.v - a.v) || (b.b - a.b) || (a.i - b.i))
+      .sort((a, b) => state.source && state.source.type === 'genre' && state.genreChartTab === 'latest' ? ((b.s.year || 0) - (a.s.year || 0)) || (b.v - a.v) || (a.i - b.i) : (b.v - a.v) || (b.b - a.b) || (a.i - b.i))
       .map(o => o.s);
   }
   function likedIn(songs){
@@ -406,6 +411,22 @@
     if (src.id === 'current-top100') src.origin = `멜론 TOP 100 · ${WW.today().stamp} 기준`;
     if (src.origin) root.appendChild(el('button', { class:'src-line res-src', type:'button', onclick: WW.openSources, html: icon('shield') + '<u>' + esc(src.origin) + '</u>' }));
 
+    // 장르별 차트: 최신곡 / 노래방 TOP 100
+    if (src.type === 'genre') {
+      const tabs = el('div', { class:'filters genre-chart-tabs' });
+      [['latest','최신곡'],['karaoke','노래방 TOP 100']].forEach(([id,label]) => {
+        tabs.appendChild(el('button', { class:'chip' + (state.genreChartTab === id ? ' on' : ''), type:'button', onclick: () => { state.genreChartTab = id; renderResult(); } }, label));
+      });
+      root.appendChild(tabs);
+      if (state.genreChartTab === 'karaoke') {
+        const panel = el('div', { class:'empty karaoke-panel' }, [
+          el('b', {}, 'TJ 노래방 인기곡 TOP 100'),
+          el('p', {}, '실제 노래방 선곡 데이터를 제공하는 최신 TJ 차트를 확인할 수 있어요. 외부 차트는 전체 장르 통합 순위이며, 장르별 분류는 제공되지 않습니다.'),
+          el('a', { class:'btn primary', href:'https://karaoke.peoplentools.com/i/tj-daily', target:'_blank', rel:'noopener' }, '최신 노래방 TOP 100 열기')
+        ]);
+        root.appendChild(panel);
+      }
+    }
     // 국내/해외 + 연도
     const filters = el('div', { class:'filters' });
     const originChip = (key, label) => el('button', { class:'chip' + (state.origin[key] ? ' on' : ''), type:'button', onclick: () => {
@@ -441,11 +462,11 @@
     root.appendChild(years);
     if ((state.yearFrom != null || state.yearTo != null) && (src.playlist || []).some(s => !s.year)) root.appendChild(el('p', { class:'res-hint', style:'margin-top:6px' }, '발매 연도가 확인된 곡만 보여 드려요.'));
 
-    const songs = filteredSongs();
+    const songs = (src.type === 'genre' && state.genreChartTab === 'karaoke') ? [] : filteredSongs();
     const originLabel = state.origin.kr && state.origin.intl ? '국내·해외' : state.origin.kr ? '국내' : '해외';
     root.appendChild(el('div', { class:'res-meta' }, [
-      el('div', { class:'res-count num' }, `${songs.length}곡 · ${originLabel}`),
-      el('div', { class:'res-hint' }, '하트를 여러 번 누를수록 더 좋아하는 곡 · 길게 누르면 취소'),
+      el('div', { class:'res-count num' }, `${state.genreChartTab === 'karaoke' && src.type === 'genre' ? '외부 실시간 차트' : songs.length + '곡'} · ${originLabel}`),
+      el('div', { class:'res-hint' }, '하트를 누르면 좋아요, 한 번 더 누르면 취소'),
     ]));
 
     // 보내기 바
@@ -493,27 +514,10 @@
         if (pop) { heart.classList.remove('pop'); void heart.offsetWidth; heart.classList.add('pop'); }
       };
       paint(false);
-      // 짧게 누르면 +1, 0.65초 넘게 누르면 취소
-      let timer = null, sx = 0, sy = 0, held = false;
-      const stop = () => { if (timer) { clearTimeout(timer); timer = null; } };
-      heart.addEventListener('pointerdown', e => {
-        held = false; sx = e.clientX; sy = e.clientY;
-        stop();
-        timer = setTimeout(() => {
-          timer = null; held = true;
-          if (likesOf(s) > 0) { resetLike(s); paint(false); updateSend(); toast('좋아요를 취소했어요'); }
-        }, 650);
-      });
-      // 터치에서는 pointerup → pointerleave → click 순서로 오므로, 손을 뗀 순간 타이머를 먼저 끈다
-      heart.addEventListener('pointerup', stop);
-      heart.addEventListener('pointermove', e => { if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { stop(); held = true; } });
-      heart.addEventListener('pointercancel', () => { stop(); held = true; });
-      heart.addEventListener('pointerleave', () => { if (timer) { stop(); held = true; } });
-      heart.addEventListener('contextmenu', e => e.preventDefault());
+      // 한 번 누르면 좋아요, 다시 누르면 취소
       heart.addEventListener('click', () => {
-        stop();
-        if (held) { held = false; return; }
-        addLike(s); paint(true); updateSend();
+        if (likesOf(s) > 0) { resetLike(s); paint(false); updateSend(); toast('좋아요를 취소했어요'); }
+        else { addLike(s); paint(true); updateSend(); toast('좋아요를 추가했어요'); }
       });
       list.appendChild(row);
     });
